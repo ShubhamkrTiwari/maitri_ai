@@ -13,18 +13,18 @@ class TtsService {
 
   void _initTts() async {
     try {
-      await _tts.setLanguage('en-US');
+      await _tts.setLanguage('hi-IN');
       await _tts.setSpeechRate(0.5);
       await _tts.setPitch(1.0);
     } catch (_) {}
   }
 
-  Future<void> speak(String text, {double pitch = 1.0, double rate = 0.5, String language = 'English'}) async {
+  Future<void> speakNow(String text, {double pitch = 1.0, double rate = 0.5, String language = 'Hinglish'}) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) return;
 
     try {
-      final targetLang = (language == 'Hindi') ? 'hi-IN' : 'en-US';
+      final targetLang = (language == 'Hindi' || language == 'Hinglish') ? 'hi-IN' : 'en-US';
       if (_currentLang != targetLang) {
         _currentLang = targetLang;
         await _tts.setLanguage(targetLang);
@@ -37,8 +37,8 @@ class TtsService {
     } catch (_) {}
   }
 
-  Future<void> speakNow(String text, {double pitch = 1.0, double rate = 0.5, String language = 'English'}) =>
-      speak(text, pitch: pitch, rate: rate, language: language);
+  Future<void> speak(String text, {double pitch = 1.0, double rate = 0.5, String language = 'Hinglish'}) =>
+      speakNow(text, pitch: pitch, rate: rate, language: language);
 
   Future<void> stop() async {
     try {

@@ -13,6 +13,8 @@ class AvatarModel {
   final double voiceSpeed;
   final String personality; // 'friendly', 'funny', 'calm', 'motivating', 'professional'
   final String? customImageUrl;
+  final String? modelGlbUrl;
+  final bool is3dMode;
 
   AvatarModel({
     required this.id,
@@ -29,6 +31,8 @@ class AvatarModel {
     this.voiceSpeed = 1.0,
     this.personality = 'friendly',
     this.customImageUrl,
+    this.modelGlbUrl,
+    this.is3dMode = false,
   });
 
   factory AvatarModel.fromJson(Map<String, dynamic> json) {
@@ -47,6 +51,8 @@ class AvatarModel {
       voiceSpeed: (json['voice_speed'] as num?)?.toDouble() ?? 1.0,
       personality: json['personality'] as String? ?? 'friendly',
       customImageUrl: json['custom_image_url'] as String?,
+      modelGlbUrl: json['model_glb_url'] as String?,
+      is3dMode: json['is_3d_mode'] as bool? ?? false,
     );
   }
 
@@ -66,6 +72,8 @@ class AvatarModel {
       'voice_speed': voiceSpeed,
       'personality': personality,
       'custom_image_url': customImageUrl,
+      'model_glb_url': modelGlbUrl,
+      'is_3d_mode': is3dMode,
     };
   }
 
@@ -84,6 +92,8 @@ class AvatarModel {
     double? voiceSpeed,
     String? personality,
     String? customImageUrl,
+    String? modelGlbUrl,
+    bool? is3dMode,
   }) {
     return AvatarModel(
       id: id ?? this.id,
@@ -100,6 +110,8 @@ class AvatarModel {
       voiceSpeed: voiceSpeed ?? this.voiceSpeed,
       personality: personality ?? this.personality,
       customImageUrl: customImageUrl ?? this.customImageUrl,
+      modelGlbUrl: modelGlbUrl ?? this.modelGlbUrl,
+      is3dMode: is3dMode ?? this.is3dMode,
     );
   }
 }

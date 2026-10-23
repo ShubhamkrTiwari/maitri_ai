@@ -117,45 +117,51 @@ class ChatController extends StateNotifier<ChatState> {
   }
 
   Future<void> sendMessage(String text) async {
-    if (text.trim().isEmpty || state.currentSession == null) return;
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) return;
+
+    // Auto create session if null
+    if (state.currentSession == null) {
+      await createNewSession();
+    }
 
     final sessionId = state.currentSession!.id;
 
     // Check for crisis trigger
-    if (_checkCrisisKeywords(text)) {
-      final userMsg = await _repository.saveMessage(
+    if (_checkCrisisKeywords(cleanText)) {
+      final userMsg = ChatMessage(
+        id: 'user_${DateTime.now().millisecondsSinceEpoch}',
         sessionId: sessionId,
         sender: 'user',
-        content: text,
+        content: cleanText,
+        createdAt: DateTime.now(),
       );
       final crisisMsg = ChatMessage(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: 'crisis_${DateTime.now().millisecondsSinceEpoch}',
         sessionId: sessionId,
         sender: 'assistant',
         content:
-            "I'm so sorry you're going through this, but please know you are not alone. There is help available right now.",
+            "I'm so sorry you're going through this, but please know you are not alone. Free and confidential help is available right now.",
         createdAt: DateTime.now(),
         isCrisisAlert: true,
       );
-      await _repository.saveMessage(
-        sessionId: sessionId,
-        sender: 'assistant',
-        content: crisisMsg.content,
-      );
+      _repository.saveMessage(sessionId: sessionId, sender: 'user', content: cleanText);
+      _repository.saveMessage(sessionId: sessionId, sender: 'assistant', content: crisisMsg.content);
       state = state.copyWith(
         messages: [...state.messages, userMsg, crisisMsg],
       );
       return;
     }
 
-    // Normal flow
-    final userMsg = await _repository.saveMessage(
+    // INSTANT UI UPDATE: Show user message and assistant streaming state immediately
+    final userMsg = ChatMessage(
+      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
       sessionId: sessionId,
       sender: 'user',
-      content: text,
+      content: cleanText,
+      createdAt: DateTime.now(),
     );
 
-    // Placeholder for assistant streaming
     final placeholderAssistant = ChatMessage(
       id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
       sessionId: sessionId,
@@ -169,12 +175,15 @@ class ChatController extends StateNotifier<ChatState> {
       isStreaming: true,
     );
 
+    // Save user message in background
+    _repository.saveMessage(sessionId: sessionId, sender: 'user', content: cleanText);
+
     String accumulatedContent = '';
 
     try {
       final stream = _repository.streamChatFromEdgeFunction(
         sessionId: sessionId,
-        messageContent: text,
+        messageContent: cleanText,
         language: state.currentLanguage,
       );
 
@@ -188,16 +197,14 @@ class ChatController extends StateNotifier<ChatState> {
         }
       }
 
-      // Save complete assistant message to Supabase
+      // Save complete assistant message in background
       if (accumulatedContent.isNotEmpty) {
-        final savedAssistantMsg = await _repository.saveMessage(
+        _repository.saveMessage(
           sessionId: sessionId,
           sender: 'assistant',
           content: accumulatedContent,
         );
-        final updatedList = List<ChatMessage>.from(state.messages);
-        updatedList[updatedList.length - 1] = savedAssistantMsg;
-        state = state.copyWith(messages: updatedList, isStreaming: false);
+        state = state.copyWith(isStreaming: false);
       } else {
         state = state.copyWith(isStreaming: false);
       }

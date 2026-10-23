@@ -33,8 +33,16 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
   late AnimationController _headBobController;
   late Animation<double> _headBobAnimation;
 
+  late AnimationController _headTiltController;
+  late Animation<double> _headTiltAnimation;
+
+  late AnimationController _eyeLookController;
+  late Animation<double> _eyeLookAnimation;
+
   late AnimationController _eyeBlinkController;
   late Animation<double> _eyeBlinkAnimation;
+
+  bool _isTappedReaction = false;
 
   @override
   void initState() {
@@ -44,31 +52,49 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
 
-    _pulseAnimation = Tween<double>(begin: 0.96, end: 1.04).animate(
+    _pulseAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
     _mouthController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 180),
     );
 
-    _mouthAnimation = Tween<double>(begin: 3.0, end: 18.0).animate(
+    _mouthAnimation = Tween<double>(begin: 3.0, end: 22.0).animate(
       CurvedAnimation(parent: _mouthController, curve: Curves.easeInOut),
     );
 
     _headBobController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 260),
     );
 
-    _headBobAnimation = Tween<double>(begin: 0.0, end: -5.0).animate(
+    _headBobAnimation = Tween<double>(begin: 0.0, end: -6.0).animate(
       CurvedAnimation(parent: _headBobController, curve: Curves.easeInOut),
+    );
+
+    _headTiltController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+
+    _headTiltAnimation = Tween<double>(begin: -0.08, end: 0.08).animate(
+      CurvedAnimation(parent: _headTiltController, curve: Curves.easeInOut),
+    );
+
+    _eyeLookController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    );
+
+    _eyeLookAnimation = Tween<double>(begin: -2.5, end: 2.5).animate(
+      CurvedAnimation(parent: _eyeLookController, curve: Curves.easeInOut),
     );
 
     _eyeBlinkController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 140),
+      duration: const Duration(milliseconds: 130),
     );
 
     _eyeBlinkAnimation = Tween<double>(begin: 1.0, end: 0.05).animate(
@@ -79,12 +105,25 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
   }
 
   void _startBlinkTimer() {
-    Future.delayed(Duration(milliseconds: 2500 + (DateTime.now().millisecond % 1500)), () {
+    Future.delayed(Duration(milliseconds: 2200 + (DateTime.now().millisecond % 1600)), () {
       if (mounted) {
         _eyeBlinkController.forward().then((_) {
           _eyeBlinkController.reverse().then((_) {
             _startBlinkTimer();
           });
+        });
+      }
+    });
+  }
+
+  void _triggerTapReaction() {
+    setState(() {
+      _isTappedReaction = true;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _isTappedReaction = false;
         });
       }
     });
@@ -96,11 +135,17 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
     if (widget.state == AvatarAnimState.talking) {
       _mouthController.repeat(reverse: true);
       _headBobController.repeat(reverse: true);
+      _headTiltController.repeat(reverse: true);
+      _eyeLookController.repeat(reverse: true);
     } else {
       _mouthController.stop();
       _mouthController.reset();
       _headBobController.stop();
       _headBobController.reset();
+      _headTiltController.stop();
+      _headTiltController.reset();
+      _eyeLookController.stop();
+      _eyeLookController.reset();
     }
   }
 
@@ -109,6 +154,8 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
     _pulseController.dispose();
     _mouthController.dispose();
     _headBobController.dispose();
+    _headTiltController.dispose();
+    _eyeLookController.dispose();
     _eyeBlinkController.dispose();
     super.dispose();
   }
@@ -150,223 +197,337 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
         ? _getCustomImageProvider(widget.avatar.customImageUrl!)
         : null;
 
+    final effectiveState = _isTappedReaction ? AvatarAnimState.happy : widget.state;
+    final isTalking = effectiveState == AvatarAnimState.talking;
+
+    return GestureDetector(
+      onTap: _triggerTapReaction,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Ambient Soundwave Glowing Rings
+          if (isTalking) _buildAuraRings(outfitColor),
+
+          // 3D Perspective Transform Head Container
+          AnimatedBuilder(
+            animation: Listenable.merge([_pulseAnimation, _headTiltAnimation]),
+            builder: (context, child) {
+              return Transform.scale(
+                scale: effectiveState == AvatarAnimState.thinking ? _pulseAnimation.value : 1.0,
+                child: Transform(
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.002) // 3D Perspective depth
+                    ..rotateY(isTalking ? _headTiltAnimation.value * 1.8 : 0.0)
+                    ..rotateX(isTalking ? (_headBobAnimation.value / 120.0) : 0.0),
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: widget.size,
+                    height: widget.size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: outfitColor.withValues(alpha: 0.15),
+                      border: Border.all(color: outfitColor, width: 3.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: outfitColor.withValues(alpha: 0.4),
+                          blurRadius: isTalking ? 24 : 12,
+                          spreadRadius: isTalking ? 6 : 2,
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (customImage != null) ...[
+                            // Photo Avatar Mode with 3D Head Motion
+                            AnimatedBuilder(
+                              animation: Listenable.merge([_headBobAnimation, _headTiltAnimation]),
+                              builder: (context, child) {
+                                return Transform.translate(
+                                  offset: Offset(0, isTalking ? _headBobAnimation.value : 0.0),
+                                  child: Image(
+                                    image: customImage,
+                                    width: widget.size,
+                                    height: widget.size,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _build2DAvatar(skinColor, hairColor, widget.size, effectiveState),
+                                  ),
+                                );
+                              },
+                            ),
+
+                            // Talking Lip Sync / Face Mouth Overlay over Photo
+                            Positioned(
+                              bottom: widget.size * 0.20,
+                              child: AnimatedBuilder(
+                                animation: _mouthAnimation,
+                                builder: (context, child) {
+                                  double mouthHeight = 3.0;
+                                  double mouthWidth = widget.size * 0.28;
+                                  if (isTalking) {
+                                    mouthHeight = _mouthAnimation.value;
+                                    mouthWidth = widget.size * (0.24 + (_mouthAnimation.value / 120.0));
+                                  } else if (effectiveState == AvatarAnimState.happy) {
+                                    mouthHeight = 12.0;
+                                    mouthWidth = widget.size * 0.32;
+                                  }
+
+                                  return Container(
+                                    width: mouthWidth,
+                                    height: mouthHeight,
+                                    decoration: BoxDecoration(
+                                      color: mouthHeight > 8.0
+                                          ? const Color(0xFF8B0000)
+                                          : Colors.redAccent.shade100.withValues(alpha: 0.95),
+                                      borderRadius: BorderRadius.circular(mouthHeight / 2),
+                                      border: Border.all(color: Colors.pink.shade900, width: 1.5),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black38,
+                                          blurRadius: 4,
+                                          offset: Offset(0, 1),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ] else ...[
+                            // 2D Vector Canvas Avatar Mode
+                            _build2DAvatar(skinColor, hairColor, widget.size, effectiveState),
+                          ],
+
+                          // Thinking Indicator Badge
+                          if (effectiveState == AvatarAnimState.thinking)
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.amber,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.auto_awesome,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuraRings(Color outfitColor) {
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
-        return Transform.scale(
-          scale: widget.state == AvatarAnimState.thinking ? _pulseAnimation.value : 1.0,
-          child: Container(
-            width: widget.size,
-            height: widget.size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: outfitColor.withValues(alpha: 0.15),
-              border: Border.all(color: outfitColor, width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: outfitColor.withValues(alpha: 0.35),
-                  blurRadius: widget.state == AvatarAnimState.talking ? 20 : 10,
-                  spreadRadius: widget.state == AvatarAnimState.talking ? 5 : 1,
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: widget.size * (1.12 + (_pulseAnimation.value * 0.08)),
+              height: widget.size * (1.12 + (_pulseAnimation.value * 0.08)),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: outfitColor.withValues(alpha: 0.4),
+                  width: 2,
+                ),
+              ),
+            ),
+            Container(
+              width: widget.size * (1.26 + (_pulseAnimation.value * 0.12)),
+              height: widget.size * (1.26 + (_pulseAnimation.value * 0.12)),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: outfitColor.withValues(alpha: 0.2),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _build2DAvatar(Color skinColor, Color hairColor, double size, AvatarAnimState animState) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_headBobAnimation, _headTiltAnimation]),
+      builder: (context, child) {
+        return Transform.rotate(
+          angle: animState == AvatarAnimState.talking ? _headTiltAnimation.value : 0.0,
+          child: Transform.translate(
+            offset: Offset(0, animState == AvatarAnimState.talking ? _headBobAnimation.value : 0.0),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Hair Back
+                if (widget.avatar.hair == 'long')
+                  Positioned(
+                    top: size * 0.15,
+                    child: Container(
+                      width: size * 0.75,
+                      height: size * 0.65,
+                      decoration: BoxDecoration(
+                        color: hairColor,
+                        borderRadius: BorderRadius.circular(size * 0.3),
+                      ),
+                    ),
+                  ),
+
+                // Face Circle
+                Container(
+                  width: size * 0.65,
+                  height: size * 0.65,
+                  decoration: BoxDecoration(
+                    color: skinColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+
+                // Pink Cheek Blush Circles
+                Positioned(
+                  top: size * 0.44,
+                  child: SizedBox(
+                    width: size * 0.48,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: size * 0.08,
+                          height: size * 0.04,
+                          decoration: BoxDecoration(
+                            color: Colors.pinkAccent.withValues(alpha: 0.35),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        Container(
+                          width: size * 0.08,
+                          height: size * 0.04,
+                          decoration: BoxDecoration(
+                            color: Colors.pinkAccent.withValues(alpha: 0.35),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Short Hair Top
+                if (widget.avatar.hair == 'short' || widget.avatar.hair == 'curly')
+                  Positioned(
+                    top: size * 0.16,
+                    child: Container(
+                      width: size * 0.6,
+                      height: size * 0.22,
+                      decoration: BoxDecoration(
+                        color: hairColor,
+                        borderRadius: BorderRadius.circular(size * 0.2),
+                      ),
+                    ),
+                  ),
+
+                // Eyebrows
+                Positioned(
+                  top: size * 0.32,
+                  child: SizedBox(
+                    width: size * 0.42,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildEyebrow(size, hairColor, animState, isLeft: true),
+                        _buildEyebrow(size, hairColor, animState, isLeft: false),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Eyes with Blinking & Pupil Tracking
+                Positioned(
+                  top: size * 0.38,
+                  child: SizedBox(
+                    width: size * 0.4,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildEye(size, animState),
+                        _buildEye(size, animState),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Mouth with Lip Sync & Phoneme Shapes
+                Positioned(
+                  bottom: size * 0.24,
+                  child: AnimatedBuilder(
+                    animation: _mouthAnimation,
+                    builder: (context, child) {
+                      double height = 4.0;
+                      double width = size * 0.22;
+                      if (animState == AvatarAnimState.talking) {
+                        height = _mouthAnimation.value;
+                        width = size * (0.20 + (_mouthAnimation.value / 120.0));
+                      } else if (animState == AvatarAnimState.happy) {
+                        height = 12.0;
+                        width = size * 0.28;
+                      }
+
+                      return Container(
+                        width: width,
+                        height: height,
+                        decoration: BoxDecoration(
+                          color: height > 8.0 ? const Color(0xFF8B0000) : Colors.redAccent.shade100,
+                          borderRadius: BorderRadius.circular(height / 2),
+                          border: Border.all(color: Colors.pink.shade900, width: 1),
+                        ),
+                        child: height > 10.0
+                            ? Stack(
+                                alignment: Alignment.bottomCenter,
+                                children: [
+                                  Container(
+                                    width: width * 0.55,
+                                    height: height * 0.35,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.pinkAccent,
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : null,
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-            child: ClipOval(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (customImage != null) ...[
-                    // Photo Avatar Mode with Head Motion
-                    AnimatedBuilder(
-                      animation: _headBobAnimation,
-                      builder: (context, child) {
-                        return Transform.translate(
-                          offset: Offset(0, widget.state == AvatarAnimState.talking ? _headBobAnimation.value : 0.0),
-                          child: Image(
-                            image: customImage,
-                            width: widget.size,
-                            height: widget.size,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _build2DAvatar(skinColor, hairColor, widget.size),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // Talking Lip Sync / Face Mouth Overlay over Photo
-                    Positioned(
-                      bottom: widget.size * 0.20,
-                      child: AnimatedBuilder(
-                        animation: _mouthAnimation,
-                        builder: (context, child) {
-                          double mouthHeight = 3.0;
-                          if (widget.state == AvatarAnimState.talking) {
-                            mouthHeight = _mouthAnimation.value;
-                          } else if (widget.state == AvatarAnimState.happy) {
-                            mouthHeight = 10.0;
-                          }
-
-                          return Container(
-                            width: widget.size * 0.28,
-                            height: mouthHeight,
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent.shade100.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(mouthHeight / 2),
-                              border: Border.all(color: Colors.pink.shade900, width: 1.5),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black38,
-                                  blurRadius: 4,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ] else ...[
-                    // 2D Vector Canvas Avatar Mode
-                    _build2DAvatar(skinColor, hairColor, widget.size),
-                  ],
-
-                  // Thinking Indicator Badge
-                  if (widget.state == AvatarAnimState.thinking)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.amber,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.auto_awesome,
-                          size: 14,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
           ),
         );
       },
     );
   }
 
-  Widget _build2DAvatar(Color skinColor, Color hairColor, double size) {
-    return AnimatedBuilder(
-      animation: _headBobAnimation,
-      builder: (context, child) {
-        return Transform.translate(
-          offset: Offset(0, widget.state == AvatarAnimState.talking ? _headBobAnimation.value : 0.0),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Hair Back
-              if (widget.avatar.hair == 'long')
-                Positioned(
-                  top: size * 0.15,
-                  child: Container(
-                    width: size * 0.75,
-                    height: size * 0.65,
-                    decoration: BoxDecoration(
-                      color: hairColor,
-                      borderRadius: BorderRadius.circular(size * 0.3),
-                    ),
-                  ),
-                ),
-
-              // Face Circle
-              Container(
-                width: size * 0.65,
-                height: size * 0.65,
-                decoration: BoxDecoration(
-                  color: skinColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-
-              // Short Hair Top
-              if (widget.avatar.hair == 'short' || widget.avatar.hair == 'curly')
-                Positioned(
-                  top: size * 0.16,
-                  child: Container(
-                    width: size * 0.6,
-                    height: size * 0.22,
-                    decoration: BoxDecoration(
-                      color: hairColor,
-                      borderRadius: BorderRadius.circular(size * 0.2),
-                    ),
-                  ),
-                ),
-
-              // Eyebrows
-              Positioned(
-                top: size * 0.32,
-                child: SizedBox(
-                  width: size * 0.42,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildEyebrow(size, hairColor, isLeft: true),
-                      _buildEyebrow(size, hairColor, isLeft: false),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Eyes with Blinking
-              Positioned(
-                top: size * 0.38,
-                child: SizedBox(
-                  width: size * 0.4,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildEye(size),
-                      _buildEye(size),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Mouth with Lip Sync
-              Positioned(
-                bottom: size * 0.26,
-                child: AnimatedBuilder(
-                  animation: _mouthAnimation,
-                  builder: (context, child) {
-                    double height = 4.0;
-                    if (widget.state == AvatarAnimState.talking) {
-                      height = _mouthAnimation.value;
-                    } else if (widget.state == AvatarAnimState.happy) {
-                      height = 10.0;
-                    }
-                    return Container(
-                      width: size * 0.22,
-                      height: height,
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.shade100,
-                        borderRadius: BorderRadius.circular(height / 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildEyebrow(double parentSize, Color hairColor, {required bool isLeft}) {
+  Widget _buildEyebrow(double parentSize, Color hairColor, AvatarAnimState animState, {required bool isLeft}) {
     double tilt = isLeft ? 0.1 : -0.1;
-    if (widget.state == AvatarAnimState.thinking) tilt = isLeft ? -0.2 : 0.2;
-    if (widget.state == AvatarAnimState.happy) tilt = 0.0;
+    if (animState == AvatarAnimState.thinking) tilt = isLeft ? -0.2 : 0.2;
+    if (animState == AvatarAnimState.happy) tilt = 0.0;
 
     return Transform.rotate(
       angle: tilt,
@@ -381,8 +542,8 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
     );
   }
 
-  Widget _buildEye(double parentSize) {
-    if (widget.state == AvatarAnimState.happy) {
+  Widget _buildEye(double parentSize, AvatarAnimState animState) {
+    if (animState == AvatarAnimState.happy) {
       return Container(
         width: parentSize * 0.08,
         height: parentSize * 0.04,
@@ -394,16 +555,19 @@ class _AnimatedAvatarWidgetState extends State<AnimatedAvatarWidget>
     }
 
     return AnimatedBuilder(
-      animation: _eyeBlinkAnimation,
+      animation: Listenable.merge([_eyeBlinkAnimation, _eyeLookAnimation]),
       builder: (context, child) {
         return Transform.scale(
           scaleY: _eyeBlinkAnimation.value,
-          child: Container(
-            width: parentSize * 0.07,
-            height: parentSize * 0.07,
-            decoration: const BoxDecoration(
-              color: Colors.black87,
-              shape: BoxShape.circle,
+          child: Transform.translate(
+            offset: Offset(animState == AvatarAnimState.talking ? _eyeLookAnimation.value : 0.0, 0),
+            child: Container(
+              width: parentSize * 0.07,
+              height: parentSize * 0.07,
+              decoration: const BoxDecoration(
+                color: Colors.black87,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
         );

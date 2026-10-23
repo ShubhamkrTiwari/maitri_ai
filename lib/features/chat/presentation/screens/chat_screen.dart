@@ -8,6 +8,7 @@ import '../../../../core/services/stt_service.dart';
 import '../../../../core/services/tts_service.dart';
 import '../../../avatar/presentation/controllers/avatar_controller.dart';
 import '../../../avatar/presentation/widgets/animated_avatar_widget.dart';
+import '../../../avatar/presentation/widgets/model_viewer_3d_widget.dart';
 import '../../../topics/presentation/controllers/topics_controller.dart';
 import '../../domain/chat_message.dart';
 import '../controllers/chat_controller.dart';
@@ -30,7 +31,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
   bool _isTtsActive = true;
   bool _isListening = false;
   String _lastSpokenUserText = '';
-  int _spokenCharIndex = 0;
 
   @override
   void initState() {
@@ -85,7 +85,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
             setState(() {
               _lastSpokenUserText = text;
             });
-            // Auto submit when final sentence recognized
+            // Auto submit when user finishes sentence
             if (text.length > 5) {
               Future.delayed(const Duration(seconds: 2), () {
                 if (_isListening && _lastSpokenUserText == text) {
@@ -129,7 +129,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       final lastMsg = next.messages.isNotEmpty ? next.messages.last : null;
       if (lastMsg == null || lastMsg.sender != 'assistant' || lastMsg.content.isEmpty) return;
 
-      // Speak full response clearly when generation finishes
+      // Speak full response clearly out loud when generation finishes
       if (previous?.isStreaming == true && next.isStreaming == false) {
         _ttsService.speak(
           lastMsg.content,
@@ -154,11 +154,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       animState = AvatarAnimState.thinking;
       statusText = '${avatar.name} is thinking...';
     }
-
-    // Latest messages
-    final ChatMessage? lastAssistantMsg = chatState.messages.where((m) => m.sender == 'assistant').isNotEmpty
-        ? chatState.messages.lastWhere((m) => m.sender == 'assistant')
-        : (chatState.messages.isNotEmpty ? chatState.messages.last : null);
 
     return Scaffold(
       appBar: AppBar(
@@ -233,7 +228,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight.withOpacity(0.1),
+                          color: AppColors.primaryLight.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -263,92 +258,73 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                                   return Transform.scale(
                                     scale: _pulseAnimation.value,
                                     child: Container(
-                                      width: 210,
-                                      height: 210,
+                                      width: 230,
+                                      height: 230,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: Colors.redAccent.withOpacity(0.15),
+                                        color: Colors.redAccent.withValues(alpha: 0.15),
                                       ),
                                     ),
                                   );
                                 },
                               ),
-                            AnimatedAvatarWidget(
-                              avatar: avatar,
-                              state: animState,
-                              size: 170,
+                            avatar.is3dMode && avatar.modelGlbUrl != null
+                                ? ModelViewer3DWidget(
+                                    avatar: avatar,
+                                    state: animState,
+                                    size: 200,
+                                  )
+                                : AnimatedAvatarWidget(
+                                    avatar: avatar,
+                                    state: animState,
+                                    size: 190,
+                                  ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Voice Companion Live Status Badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: (_isListening ? Colors.redAccent : AppColors.primaryLight).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: (_isListening ? Colors.redAccent : AppColors.primaryLight).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _isListening ? Icons.graphic_eq_rounded : Icons.graphic_eq_outlined,
+                              size: 18,
+                              color: _isListening ? Colors.redAccent : AppColors.primaryLight,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              statusText,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: _isListening ? Colors.redAccent : AppColors.primaryLight,
+                              ),
                             ),
                           ],
                         ),
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Voice Companion Status Label
-                      Text(
-                        statusText,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: _isListening ? Colors.redAccent : AppColors.primaryLight,
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Live Spoken Transcript & Subtitles Card
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).cardTheme.color ?? Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_isListening && _lastSpokenUserText.isNotEmpty) ...[
-                                const Text(
-                                  'YOU SAID:',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _lastSpokenUserText,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                              const Text(
-                                'COMPANION RESPONSE:',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                lastAssistantMsg != null
-                                    ? lastAssistantMsg.content
-                                    : "Hello! I am ${avatar.name}. Tap the mic button below to talk with me!",
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14, height: 1.3),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
                       const Spacer(),
 
-                      // Big Voice Mic Button
+                      // Big Voice Mic Touch Button
                       GestureDetector(
                         onTap: _toggleListening,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
-                          width: 76,
-                          height: 76,
+                          width: 84,
+                          height: 84,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: _isListening
@@ -357,33 +333,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                             boxShadow: [
                               BoxShadow(
                                 color: _isListening
-                                    ? Colors.redAccent.withOpacity(0.4)
-                                    : AppColors.primaryLight.withOpacity(0.4),
-                                blurRadius: 16,
+                                    ? Colors.redAccent.withValues(alpha: 0.4)
+                                    : AppColors.primaryLight.withValues(alpha: 0.4),
+                                blurRadius: 20,
                                 spreadRadius: 4,
                               ),
                             ],
                           ),
                           child: Icon(
                             _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                            size: 38,
+                            size: 42,
                             color: Colors.white,
                           ),
                         ),
                       ),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         _isListening ? 'TAP TO FINISH & SEND' : 'TAP TO TALK',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 1.1,
+                          letterSpacing: 1.2,
                           color: _isListening ? Colors.redAccent : Colors.grey,
                         ),
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                     ],
                   ),
                 ),
