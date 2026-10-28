@@ -541,8 +541,8 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
                     child: Slider(
                       value: avatar.voiceSpeed,
                       min: 0.5,
-                      max: 1.5,
-                      divisions: 10,
+                      max: 2.0,
+                      divisions: 15,
                       label: avatar.voiceSpeed.toStringAsFixed(1),
                       onChanged: (val) {
                         ref.read(avatarControllerProvider.notifier).updateAvatar(
@@ -552,6 +552,11 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Current: ${avatar.voiceSpeed.toStringAsFixed(1)}x (1.0 = normal, higher = faster)',
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
               const SizedBox(height: 32),
 

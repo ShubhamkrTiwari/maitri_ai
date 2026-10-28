@@ -41,7 +41,7 @@ class TopicsController extends StateNotifier<TopicsState> {
   TopicsController(this._repository)
       : super(
           TopicsState(
-            selectedTopics: ['Career', 'Fitness', 'Studies', 'Mental wellness'],
+            selectedTopics: ['Breakup & Healing', 'Relationships & Love', 'Mental Wellness', 'Self Growth & Confidence'],
             customTopics: [],
           ),
         ) {

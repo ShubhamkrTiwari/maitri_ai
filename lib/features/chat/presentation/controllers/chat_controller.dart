@@ -3,6 +3,7 @@ import '../../../../core/services/supabase_service.dart';
 import '../../data/chat_repository.dart';
 import '../../domain/chat_message.dart';
 import '../../domain/chat_session.dart';
+import '../../domain/emotional_agent.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   return ChatRepository();
@@ -15,6 +16,7 @@ class ChatState {
   final bool isLoading;
   final bool isStreaming;
   final String currentLanguage;
+  final EmotionalAgentType selectedAgent;
   final String? errorMessage;
 
   ChatState({
@@ -24,6 +26,7 @@ class ChatState {
     this.isLoading = false,
     this.isStreaming = false,
     this.currentLanguage = 'English',
+    this.selectedAgent = EmotionalAgentType.therapist,
     this.errorMessage,
   });
 
@@ -34,6 +37,7 @@ class ChatState {
     bool? isLoading,
     bool? isStreaming,
     String? currentLanguage,
+    EmotionalAgentType? selectedAgent,
     String? errorMessage,
   }) {
     return ChatState(
@@ -43,6 +47,7 @@ class ChatState {
       isLoading: isLoading ?? this.isLoading,
       isStreaming: isStreaming ?? this.isStreaming,
       currentLanguage: currentLanguage ?? this.currentLanguage,
+      selectedAgent: selectedAgent ?? this.selectedAgent,
       errorMessage: errorMessage,
     );
   }
@@ -100,6 +105,10 @@ class ChatController extends StateNotifier<ChatState> {
 
   void setLanguage(String lang) {
     state = state.copyWith(currentLanguage: lang);
+  }
+
+  void setSelectedAgent(EmotionalAgentType agent) {
+    state = state.copyWith(selectedAgent: agent);
   }
 
   bool _checkCrisisKeywords(String text) {
@@ -185,6 +194,7 @@ class ChatController extends StateNotifier<ChatState> {
         sessionId: sessionId,
         messageContent: cleanText,
         language: state.currentLanguage,
+        agentType: state.selectedAgent,
       );
 
       await for (final token in stream) {

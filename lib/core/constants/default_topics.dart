@@ -8,14 +8,15 @@ class DefaultTopicItem {
 
 class DefaultTopics {
   static const List<DefaultTopicItem> list = [
-    DefaultTopicItem(id: 'career', name: 'Career', icon: '💼'),
-    DefaultTopicItem(id: 'fitness', name: 'Fitness', icon: '🏋️'),
-    DefaultTopicItem(id: 'studies', name: 'Studies', icon: '📚'),
-    DefaultTopicItem(id: 'tech', name: 'Tech', icon: '💻'),
-    DefaultTopicItem(id: 'finance', name: 'Finance', icon: '💰'),
-    DefaultTopicItem(id: 'mental_wellness', name: 'Mental wellness', icon: '🧘'),
-    DefaultTopicItem(id: 'movies', name: 'Movies', icon: '🎬'),
-    DefaultTopicItem(id: 'cooking', name: 'Cooking', icon: '🍳'),
-    DefaultTopicItem(id: 'travel', name: 'Travel', icon: '✈️'),
+    DefaultTopicItem(id: 'breakup_healing', name: 'Breakup & Healing', icon: '💔'),
+    DefaultTopicItem(id: 'relationships', name: 'Relationships & Love', icon: '❤️'),
+    DefaultTopicItem(id: 'mental_wellness', name: 'Mental Wellness', icon: '🧘'),
+    DefaultTopicItem(id: 'self_growth', name: 'Self Growth & Confidence', icon: '🌱'),
+    DefaultTopicItem(id: 'career', name: 'Career & Purpose', icon: '💼'),
+    DefaultTopicItem(id: 'fitness', name: 'Fitness & Energy', icon: '🏋️'),
+    DefaultTopicItem(id: 'studies', name: 'Studies & Focus', icon: '📚'),
+    DefaultTopicItem(id: 'tech', name: 'Tech & Innovation', icon: '💻'),
+    DefaultTopicItem(id: 'finance', name: 'Finance & Money', icon: '💰'),
+    DefaultTopicItem(id: 'movies', name: 'Movies & Fun', icon: '🎬'),
   ];
 }
