@@ -195,6 +195,7 @@ class ChatController extends StateNotifier<ChatState> {
         messageContent: cleanText,
         language: state.currentLanguage,
         agentType: state.selectedAgent,
+        conversationHistory: state.messages,
       );
 
       await for (final token in stream) {

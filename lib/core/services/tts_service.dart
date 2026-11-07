@@ -30,8 +30,8 @@ class TtsService {
           IosTextToSpeechAudioMode.spokenAudio,
         );
       }
-      await _tts.setLanguage('en-US');
-      await _tts.setSpeechRate(0.9); // More natural speed (0.9 instead of 0.5)
+      await _tts.setLanguage('en-IN');
+      await _tts.setSpeechRate(1.0); // Normal human conversational speed
       await _tts.setPitch(1.0);
       await _tts.setVolume(1.0);
 
@@ -71,7 +71,7 @@ class TtsService {
 
   bool get isSpeaking => _isSpeaking;
 
-  Future<void> speakNow(String text, {double pitch = 1.0, double rate = 0.9, String language = 'English'}) async {
+  Future<void> speakNow(String text, {double pitch = 1.0, double rate = 0.35, String language = 'English'}) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) {
       if (_onCompletionHandler != null) _onCompletionHandler!();
@@ -79,14 +79,14 @@ class TtsService {
     }
 
     try {
-      final targetLang = (language == 'Hindi' || language == 'Hinglish') ? 'hi-IN' : 'en-US';
+      final targetLang = (language == 'Hindi' || language == 'Hinglish') ? 'hi-IN' : 'en-IN';
       if (_currentLang != targetLang) {
         _currentLang = targetLang;
         await _tts.setLanguage(targetLang);
       }
 
       await _tts.setPitch(pitch);
-      await _tts.setSpeechRate(rate);
+      await _tts.setSpeechRate(1.0);
       await _tts.setVolume(1.0);
 
       _isSpeaking = true;
@@ -98,11 +98,11 @@ class TtsService {
     }
   }
 
-  Future<void> speak(String text, {double pitch = 1.0, double rate = 0.9, String language = 'English'}) =>
+  Future<void> speak(String text, {double pitch = 1.0, double rate = 0.35, String language = 'English'}) =>
       speakNow(text, pitch: pitch, rate: rate, language: language);
 
   // Speak text sentence-by-sentence for lower latency
-  Future<void> speakIncremental(String text, {double pitch = 1.0, double rate = 0.9, String language = 'English'}) async {
+  Future<void> speakIncremental(String text, {double pitch = 1.0, double rate = 0.35, String language = 'English'}) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) {
       if (_onCompletionHandler != null) _onCompletionHandler!();

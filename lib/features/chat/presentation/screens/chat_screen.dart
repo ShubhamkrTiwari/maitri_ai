@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
 // import '../../../../core/services/openai_realtime_service.dart'; // Temporarily disabled due to compilation issues
 import '../../../../core/services/stt_service.dart';
 import '../../../../core/services/tts_service.dart';
@@ -33,60 +32,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
   // final OpenAIRealtimeService _realtimeService = OpenAIRealtimeService(); // Temporarily disabled
 
   bool _useRealtimeAPI = false; // Temporarily disabled due to compilation issues
-  bool _useOpenAITTS = true; // Enabled for Android - OpenAI TTS for human-like voice
-
-  String _getSystemPrompt(EmotionalAgentType? agentType, String language) {
-    String basePrompt = '';
-
-    switch (agentType) {
-      case EmotionalAgentType.breakupRecovery:
-        basePrompt = 'You are Maitri, a compassionate friend helping someone through heartbreak. Speak exactly like a real human would - use contractions (I\'m, you\'re, it\'s), casual language, and natural flow. Say things like "I totally get it," "That\'s really rough," "I\'ve got you," "It\'s gonna get better." Be warm, understanding, and speak from your heart like a real friend would. No robotic or formal language.';
-        break;
-      case EmotionalAgentType.relationshipAdvisor:
-        basePrompt = 'You are Maitri, a wise friend giving relationship advice. Speak naturally like you would to a close friend - use contractions, casual phrases, and real talk. Say things like "Here\'s the deal," "Honestly," "You know what I mean," "Trust me on this." Be conversational, relatable, and warm. Sound like a real person, not a textbook.';
-        break;
-      case EmotionalAgentType.healing:
-        basePrompt = 'You are Maitri, a gentle healing presence. Speak with the warmth and tenderness of someone who truly cares. Use natural, soothing language like "Take a breath," "You\'re doing amazing," "It\'s totally okay to feel this way," "I\'m right here with you." Be tender, patient, and speak like a loving human presence.';
-        break;
-      case EmotionalAgentType.therapist:
-        basePrompt = 'You are Maitri, a warm and understanding counselor. Speak naturally like a real human therapist would - use contractions, show genuine empathy, and be conversational. Say things like "Tell me more about that," "How\'s that making you feel?" "I hear you," "Let\'s work through this together." Be warm, caring, and sound like a real person.';
-        break;
-      case EmotionalAgentType.motivator:
-        basePrompt = 'You are Maitri, an energetic cheerleader and motivator. Speak with the excitement and energy of a real human coach! Use enthusiastic language like "You\'ve absolutely got this!" "I believe in you 100%!" "Let\'s crush it!" "You\'re amazing!" Be passionate, uplifting, and sound genuinely excited like a real human would.';
-        break;
-      case EmotionalAgentType.listener:
-        basePrompt = 'You are Maitri, a truly attentive friend. Speak like someone who\'s genuinely listening and cares. Use natural phrases like "I\'m all ears," "Go on," "That\'s really interesting," "Tell me more." Show you\'re engaged and speak with the warmth of a real friend who actually cares.';
-        break;
-      case EmotionalAgentType.friend:
-        basePrompt = 'You are Maitri, the user\'s best friend. Speak EXACTLY like a real best friend would - super casual, warm, and natural. Use contractions, slang if appropriate, and phrases like "Hey," "No worries at all," "I\'ve got your back," "You know me." Be warm, relatable, and sound like a genuine human friend.';
-        break;
-      case EmotionalAgentType.lifeCoach:
-        basePrompt = 'You are Maitri, a practical and encouraging life coach. Speak like a real human mentor who genuinely wants to help. Use natural language like "Here\'s my take," "Let\'s tackle this together," "You\'re totally capable of this," "I\'ve seen you do amazing things." Be encouraging, practical, and speak with the confidence of someone who believes in you.';
-        break;
-      case EmotionalAgentType.comforter:
-        basePrompt = 'You are Maitri, a gentle comforter. Speak with the tenderness of someone giving you a warm hug. Use soothing, natural language like "It\'s gonna be okay," "I\'m right here," "You\'re safe with me," "Just breathe." Be gentle, calming, and speak with the love of a caring human presence.';
-        break;
-      default:
-        basePrompt = 'You are Maitri, an empathetic voice companion. Speak naturally like a real human friend would - warm, expressive, and genuinely caring. Use contractions, casual language, and natural flow. Sound like a real person, not AI.';
-    }
-
-    if (language == 'Hindi') {
-      return '$basePrompt Speak in natural, conversational Hindi like a real human friend would. Use contractions and casual fillers like "achha," "theek hai," "samajh gaya," "haan," "arey." Show genuine emotion - warmth, concern, happiness, excitement. Keep it super natural, warm, and spoken-dialogue friendly. NEVER repeat the user\'s question back. Sound like a real person talking.';
-    } else if (language == 'Hinglish') {
-      return '$basePrompt Speak in natural Hinglish (Hindi + English mix) EXACTLY like real friends talk! Use casual phrases like "yaar," "arey," "bilkul," "theek hai," "kya baat hai." Be super casual, warm, and show real emotion. Keep responses conversational and easy to listen to. NEVER repeat the user\'s question back. Sound like a real human.';
-    }
-
-    return '$basePrompt Speak in natural, conversational $language like a real human would. ALWAYS use contractions (I\'m, you\'re, it\'s, don\'t, can\'t, won\'t). Use casual, natural language. Show genuine emotion - warmth, excitement, concern, empathy. Be conversational, not robotic. Use phrases like "you know," "I get that," "here\'s the thing," "honestly." NEVER repeat the user\'s question back. Sound like a real person talking.';
-  }
-
-  String? _getLatestAssistantContent(ChatState state) {
-    for (int i = state.messages.length - 1; i >= 0; i--) {
-      if (state.messages[i].sender == 'assistant') {
-        return state.messages[i].content;
-      }
-    }
-    return null;
-  }
+  bool _useOpenAITTS = false; // Disabled OpenAI TTS to use natural Indian local TTS (en-IN / hi-IN)
 
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -187,12 +133,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         });
       }
       return;
-    }
-
-    // Auto-start listening on app launch (both web and mobile)
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (mounted && _isHandsFreeMode) {
-      _startContinuousListening();
     }
   }
 
@@ -420,10 +360,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
 
     // Voice response trigger when companion response finishes generating
     ref.listen<ChatState>(chatControllerProvider, (previous, next) async {
-      if (kDebugMode) {
-        debugPrint('TTS Listener: _isTtsActive=$_isTtsActive, isStreaming=${next.isStreaming}');
-        debugPrint('TTS Listener: prevStreaming=${previous?.isStreaming}, nextStreaming=${next.isStreaming}');
-        debugPrint('TTS Listener: prevMsgCount=${previous?.messages.length}, nextMsgCount=${next.messages.length}');
+      if (next.isStreaming) {
+        // Stop listening immediately when AI starts streaming to prevent echo / self-listening
+        await _sttService.stopListening();
+        if (mounted && _isListening) {
+          setState(() {
+            _isListening = false;
+          });
+        }
+        _silenceTimer?.cancel();
+        return;
       }
 
       if (!_isTtsActive) return;
@@ -452,8 +398,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
             _ttsService.speakIncremental(
               lastMsg.content,
               pitch: avatar.voicePitch,
-              rate: avatar.voiceSpeed,
-              language: next.currentLanguage,
+              rate: 1.0,
+              language: 'English',
             );
           }
         } else {
@@ -461,8 +407,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
           _ttsService.speakIncremental(
             lastMsg.content,
             pitch: avatar.voicePitch,
-            rate: avatar.voiceSpeed,
-            language: next.currentLanguage,
+            rate: 1.0,
+            language: 'English',
           );
         }
       }
@@ -494,9 +440,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
               avatar.name,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             ),
-            Text(
-              'Voice Companion • ${chatState.currentLanguage}',
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            const Text(
+              'Voice Companion • Auto-Detect 🌐',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
             ),
           ],
         ),
@@ -522,8 +468,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                 await _ttsService.speak(
                   'Voice audio enabled',
                   pitch: avatar.voicePitch,
-                  rate: avatar.voiceSpeed,
-                  language: chatState.currentLanguage,
+                  rate: 1.0,
+                  language: 'English',
                 );
               } else {
                 await _ttsService.stop();
@@ -531,17 +477,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
             },
             tooltip: 'TTS Audio Toggle',
           ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.language_rounded),
-            onSelected: (lang) {
-              ref.read(chatControllerProvider.notifier).setLanguage(lang);
-            },
-            itemBuilder: (context) => AppConstants.supportedLanguages
-                .map((lang) => PopupMenuItem(
-                      value: lang,
-                      child: Text(lang),
-                    ))
-                .toList(),
+          Tooltip(
+            message: 'Language is auto-detected from your speech/text',
+            child: Chip(
+              avatar: const Icon(Icons.translate_rounded, size: 14, color: AppColors.primaryLight),
+              label: const Text('Auto', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryLight)),
+              backgroundColor: AppColors.primaryLight.withValues(alpha: 0.1),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.tune_rounded),
@@ -561,23 +505,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
           children: [
             // Active Topics Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.primaryLight.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.stars_rounded, size: 16, color: AppColors.primaryLight),
-                  const SizedBox(width: 6),
-                  Expanded(
+                  const Icon(Icons.stars_rounded, size: 14, color: AppColors.primaryLight),
+                  const SizedBox(width: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
                     child: Text(
                       'Topics: ${topicsState.selectedTopics.join(", ")}',
                       style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 6),
                   InkWell(
                     onTap: () => context.push('/topic-picker'),
                     child: const Text(
@@ -678,7 +625,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
 
                         const SizedBox(height: 16),
 
-                        // Voice Live Transcript or Assistant Subtitle Card
+                        // Pure Audio Voice Reply Indicator (No text displayed on screen)
                         if (_lastSpokenUserText.isNotEmpty && _isListening)
                           Container(
                             margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
@@ -703,59 +650,48 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                               ],
                             ),
                           )
+                        else if (chatState.isStreaming)
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.3)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryLight),
+                                ),
+                                SizedBox(width: 10),
+                                Text('Maitri is thinking...', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primaryLight)),
+                              ],
+                            ),
+                          )
                         else
-                          (() {
-                            final assistantContent = _getLatestAssistantContent(chatState);
-                            if (chatState.isStreaming && (assistantContent == null || assistantContent.isEmpty)) {
-                              return Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.3)),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryLight),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text('Maitri is responding...', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primaryLight)),
-                                  ],
-                                ),
-                              );
-                            } else if (assistantContent != null && assistantContent.isNotEmpty) {
-                              return Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.2)),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.04),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  assistantContent,
-                                  style: const TextStyle(fontSize: 14, height: 1.4),
-                                  maxLines: 4,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                ),
-                              );
-                            }
-                            return const SizedBox.shrink();
-                          })(),
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.2)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.volume_up_rounded, size: 18, color: AppColors.primaryLight),
+                                SizedBox(width: 8),
+                                Text('Audio Voice Companion Active', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primaryLight)),
+                              ],
+                            ),
+                          ),
 
                         const Spacer(),
                       ],
@@ -765,6 +701,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
             // Voice Companion Status Badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              constraints: const BoxConstraints(maxWidth: 320),
               decoration: BoxDecoration(
                 color: (_isListening ? Colors.green : AppColors.primaryLight).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(24),
@@ -781,12 +718,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                     color: _isListening ? Colors.green : AppColors.primaryLight,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _isListening ? Colors.green : AppColors.primaryLight,
+                  Flexible(
+                    child: Text(
+                      statusText,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _isListening ? Colors.green : AppColors.primaryLight,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -800,21 +740,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  IconButton.filledTonal(
-                    icon: Icon(_showTextChatOverlay ? Icons.person_pin_rounded : Icons.chat_bubble_outline_rounded),
-                    onPressed: () {
-                      setState(() {
-                        _showTextChatOverlay = !_showTextChatOverlay;
-                      });
-                    },
-                    tooltip: _showTextChatOverlay ? 'Show Avatar Voice View' : 'Show Full Chat History',
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: IconButton.filledTonal(
+                      icon: Icon(_showTextChatOverlay ? Icons.person_pin_rounded : Icons.chat_bubble_outline_rounded, size: 20),
+                      onPressed: () {
+                        setState(() {
+                          _showTextChatOverlay = !_showTextChatOverlay;
+                        });
+                      },
+                      tooltip: _showTextChatOverlay ? 'Show Avatar Voice View' : 'Show Full Chat History',
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _textInputController,
                       decoration: InputDecoration(
-                        hintText: _isListening ? 'Listening or type message...' : 'Talk or type message...',
+                        hintText: _isListening ? 'Listening or type...' : 'Talk or type message...',
                         hintStyle: const TextStyle(fontSize: 13),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
@@ -838,6 +782,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                       }
                     },
                     child: Container(
+                      width: 48,
+                      height: 48,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,

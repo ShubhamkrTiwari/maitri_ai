@@ -48,7 +48,7 @@ class AvatarModel {
       outfitColorHex: json['outfit_color_hex'] as String? ?? '#6C5CE7',
       voiceType: json['voice_type'] as String? ?? 'en-US-Standard',
       voicePitch: (json['voice_pitch'] as num?)?.toDouble() ?? 1.0,
-      voiceSpeed: (json['voice_speed'] as num?)?.toDouble() ?? 1.0,
+      voiceSpeed: (json['voice_speed'] as num?)?.toDouble() ?? 0.35,
       personality: json['personality'] as String? ?? 'friendly',
       customImageUrl: json['custom_image_url'] as String?,
       modelGlbUrl: json['model_glb_url'] as String?,

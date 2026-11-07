@@ -100,45 +100,128 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
 
     if (agreed != true) return;
 
-    // 2. Pick selfie image
-    final picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1000,
-      maxHeight: 1000,
-      imageQuality: 90,
+    // 2. Pick selfie video - show source picker
+    final XFile? video = await showModalBottomSheet<XFile>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.videocam, color: AppColors.primaryLight),
+              title: const Text('Record Video (Camera)'),
+              onTap: () async {
+                final picker = ImagePicker();
+                final video = await picker.pickVideo(
+                  source: ImageSource.camera,
+                  maxDuration: const Duration(seconds: 10),
+                );
+                if (context.mounted) Navigator.pop(context, video);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.video_library, color: AppColors.primaryLight),
+              title: const Text('Select Video from Gallery'),
+              onTap: () async {
+                final picker = ImagePicker();
+                final video = await picker.pickVideo(
+                  source: ImageSource.gallery,
+                );
+                if (context.mounted) Navigator.pop(context, video);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.skip_next, color: Colors.grey),
+              title: const Text('Use Sample 3D Model (No Video)'),
+              onTap: () {
+                if (context.mounted) Navigator.pop(context, null);
+              },
+            ),
+          ],
+        ),
+      ),
     );
 
-    if (image == null) return;
+    if (video == null) {
+      // User chose to skip video - use sample model directly
+      setState(() {
+        _isGenerating3D = true;
+      });
+      try {
+        final avatar = ref.read(avatarControllerProvider).avatar;
+        final glbUrl = await _avatar3dProvider.generate3dAvatarFromSelfie(
+          userId: avatar.userId,
+          selfieBytes: [],
+          fileName: 'sample.mp4',
+        );
+        if (glbUrl != null && glbUrl.isNotEmpty) {
+          ref.read(avatarControllerProvider.notifier).updateAvatar(
+                avatar.copyWith(
+                  modelGlbUrl: glbUrl,
+                  is3dMode: true,
+                ),
+              );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Sample 3D Avatar loaded! Rotate 360° to view.')),
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isGenerating3D = false;
+          });
+        }
+      }
+      return;
+    }
 
     setState(() {
       _isGenerating3D = true;
     });
 
     try {
-      final bytes = await image.readAsBytes();
+      final bytes = await video.readAsBytes();
       final avatar = ref.read(avatarControllerProvider).avatar;
 
       final glbUrl = await _avatar3dProvider.generate3dAvatarFromSelfie(
         userId: avatar.userId,
         selfieBytes: bytes,
-        fileName: '${DateTime.now().millisecondsSinceEpoch}.jpg',
+        fileName: '${DateTime.now().millisecondsSinceEpoch}.mp4',
       );
 
       if (glbUrl != null && glbUrl.isNotEmpty) {
         ref.read(avatarControllerProvider.notifier).updateAvatar(
-              avatar.copyWith(modelGlbUrl: glbUrl, is3dMode: true),
+              avatar.copyWith(
+                modelGlbUrl: glbUrl,
+                is3dMode: true,
+              ),
             );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('3D Face Avatar generated! Rotate 360° to view.')),
+            const SnackBar(content: Text('Selfie video captured & 3D Face Avatar created! Rotate 360° to view.')),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to generate 3D model. Falling back to photo avatar: $e')),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {
@@ -303,7 +386,7 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
                       const CircularProgressIndicator(color: Colors.white),
                       const SizedBox(height: 16),
                       const Text(
-                        'Generating 3D Face Avatar from Selfie...',
+                        'Generating 3D Face Avatar from Selfie Video...',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 40),
@@ -396,12 +479,12 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
               ),
               const SizedBox(height: 24),
 
-              // "Create from my face" Selfie 3D Button
+              // "Create from my face" Selfie Video 3D Button
               ElevatedButton.icon(
                 onPressed: _isGenerating3D ? null : _create3dAvatarFromSelfie,
-                icon: const Icon(Icons.camera_front_rounded, color: Colors.amberAccent),
+                icon: const Icon(Icons.videocam_rounded, color: Colors.amberAccent),
                 label: const Text(
-                  'Create 3D Avatar from My Face (Selfie)',
+                  'Create 3D Avatar from My Face (Selfie Video)',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -456,35 +539,40 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
               ),
               const SizedBox(height: 12),
 
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _imageUrlController,
-                      style: TextStyle(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimaryLight,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      child: TextField(
+                        controller: _imageUrlController,
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.textPrimaryDark
+                              : AppColors.textPrimaryLight,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Or Paste Image URL...',
+                          prefixIcon: const Icon(Icons.link_rounded),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        ),
+                        onChanged: (val) {
+                          _updateCustomImage(val.trim().isEmpty ? null : val.trim());
+                        },
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Or Paste Image URL...',
-                        prefixIcon: const Icon(Icons.link_rounded),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    if (avatar.customImageUrl != null && avatar.customImageUrl!.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.clear_rounded, color: Colors.redAccent),
+                        onPressed: () => _updateCustomImage(null),
+                        tooltip: 'Remove Custom Image',
                       ),
-                      onChanged: (val) {
-                        _updateCustomImage(val.trim().isEmpty ? null : val.trim());
-                      },
-                    ),
-                  ),
-                  if (avatar.customImageUrl != null && avatar.customImageUrl!.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: Colors.redAccent),
-                      onPressed: () => _updateCustomImage(null),
-                      tooltip: 'Remove Custom Image',
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
               const SizedBox(height: 24),
 
@@ -539,11 +627,11 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
                   const Text('Speed', style: TextStyle(fontSize: 12)),
                   Expanded(
                     child: Slider(
-                      value: avatar.voiceSpeed,
-                      min: 0.5,
+                      value: avatar.voiceSpeed.clamp(0.1, 2.0),
+                      min: 0.1,
                       max: 2.0,
-                      divisions: 15,
-                      label: avatar.voiceSpeed.toStringAsFixed(1),
+                      divisions: 19,
+                      label: avatar.voiceSpeed.toStringAsFixed(2),
                       onChanged: (val) {
                         ref.read(avatarControllerProvider.notifier).updateAvatar(
                               avatar.copyWith(voiceSpeed: val),
