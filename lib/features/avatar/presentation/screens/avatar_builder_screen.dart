@@ -100,39 +100,43 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
 
     if (agreed != true) return;
 
-    // 2. Pick selfie video - show source picker
-    final XFile? video = await showModalBottomSheet<XFile>(
+    // 2. Pick selfie PHOTO - show source picker
+    final XFile? photo = await showModalBottomSheet<XFile>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.videocam, color: AppColors.primaryLight),
-              title: const Text('Record Video (Camera)'),
+              leading: const Icon(Icons.camera_alt, color: AppColors.primaryLight),
+              title: const Text('Take Selfie (Camera)'),
               onTap: () async {
                 final picker = ImagePicker();
-                final video = await picker.pickVideo(
+                final photo = await picker.pickImage(
                   source: ImageSource.camera,
-                  maxDuration: const Duration(seconds: 10),
+                  preferredCameraDevice: CameraDevice.front,
+                  maxWidth: 1024,
+                  maxHeight: 1024,
                 );
-                if (context.mounted) Navigator.pop(context, video);
+                if (context.mounted) Navigator.pop(context, photo);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.video_library, color: AppColors.primaryLight),
-              title: const Text('Select Video from Gallery'),
+              leading: const Icon(Icons.photo_library, color: AppColors.primaryLight),
+              title: const Text('Select Photo from Gallery'),
               onTap: () async {
                 final picker = ImagePicker();
-                final video = await picker.pickVideo(
+                final photo = await picker.pickImage(
                   source: ImageSource.gallery,
+                  maxWidth: 1024,
+                  maxHeight: 1024,
                 );
-                if (context.mounted) Navigator.pop(context, video);
+                if (context.mounted) Navigator.pop(context, photo);
               },
             ),
             ListTile(
               leading: const Icon(Icons.skip_next, color: Colors.grey),
-              title: const Text('Use Sample 3D Model (No Video)'),
+              title: const Text('Use Sample 3D Model (No Photo)'),
               onTap: () {
                 if (context.mounted) Navigator.pop(context, null);
               },
@@ -142,8 +146,8 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
       ),
     );
 
-    if (video == null) {
-      // User chose to skip video - use sample model directly
+    if (photo == null) {
+      // User chose to skip photo - use sample model directly
       setState(() {
         _isGenerating3D = true;
       });
@@ -192,13 +196,13 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
     });
 
     try {
-      final bytes = await video.readAsBytes();
+      final bytes = await photo.readAsBytes();
       final avatar = ref.read(avatarControllerProvider).avatar;
 
       final glbUrl = await _avatar3dProvider.generate3dAvatarFromSelfie(
         userId: avatar.userId,
         selfieBytes: bytes,
-        fileName: '${DateTime.now().millisecondsSinceEpoch}.mp4',
+        fileName: '${DateTime.now().millisecondsSinceEpoch}.jpg',
       );
 
       if (glbUrl != null && glbUrl.isNotEmpty) {
@@ -210,7 +214,7 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
             );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Selfie video captured & 3D Face Avatar created! Rotate 360° to view.')),
+            const SnackBar(content: Text('Selfie photo captured & 3D Face Avatar created! Rotate 360° to view.')),
           );
         }
       }
@@ -482,9 +486,9 @@ class _AvatarBuilderScreenState extends ConsumerState<AvatarBuilderScreen> {
               // "Create from my face" Selfie Video 3D Button
               ElevatedButton.icon(
                 onPressed: _isGenerating3D ? null : _create3dAvatarFromSelfie,
-                icon: const Icon(Icons.videocam_rounded, color: Colors.amberAccent),
+                icon: const Icon(Icons.camera_front_rounded, color: Colors.amberAccent),
                 label: const Text(
-                  'Create 3D Avatar from My Face (Selfie Video)',
+                  'Create 3D Avatar from My Face (Selfie Photo)',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 style: ElevatedButton.styleFrom(

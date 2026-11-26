@@ -15,6 +15,7 @@ class AvatarModel {
   final String? customImageUrl;
   final String? modelGlbUrl;
   final bool is3dMode;
+  final bool isFemale;
 
   AvatarModel({
     required this.id,
@@ -33,6 +34,7 @@ class AvatarModel {
     this.customImageUrl,
     this.modelGlbUrl,
     this.is3dMode = false,
+    this.isFemale = true,
   });
 
   factory AvatarModel.fromJson(Map<String, dynamic> json) {
@@ -48,11 +50,12 @@ class AvatarModel {
       outfitColorHex: json['outfit_color_hex'] as String? ?? '#6C5CE7',
       voiceType: json['voice_type'] as String? ?? 'en-US-Standard',
       voicePitch: (json['voice_pitch'] as num?)?.toDouble() ?? 1.0,
-      voiceSpeed: (json['voice_speed'] as num?)?.toDouble() ?? 0.35,
+      voiceSpeed: (json['voice_speed'] as num?)?.toDouble() ?? 1.0,
       personality: json['personality'] as String? ?? 'friendly',
       customImageUrl: json['custom_image_url'] as String?,
       modelGlbUrl: json['model_glb_url'] as String?,
       is3dMode: json['is_3d_mode'] as bool? ?? false,
+      isFemale: json['is_female'] as bool? ?? true,
     );
   }
 
@@ -74,6 +77,7 @@ class AvatarModel {
       'custom_image_url': customImageUrl,
       'model_glb_url': modelGlbUrl,
       'is_3d_mode': is3dMode,
+      'is_female': isFemale,
     };
   }
 
@@ -94,6 +98,7 @@ class AvatarModel {
     String? customImageUrl,
     String? modelGlbUrl,
     bool? is3dMode,
+    bool? isFemale,
   }) {
     return AvatarModel(
       id: id ?? this.id,
@@ -112,6 +117,7 @@ class AvatarModel {
       customImageUrl: customImageUrl ?? this.customImageUrl,
       modelGlbUrl: modelGlbUrl ?? this.modelGlbUrl,
       is3dMode: is3dMode ?? this.is3dMode,
+      isFemale: isFemale ?? this.isFemale,
     );
   }
 }

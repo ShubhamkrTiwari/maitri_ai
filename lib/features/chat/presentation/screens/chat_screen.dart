@@ -32,7 +32,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
   // final OpenAIRealtimeService _realtimeService = OpenAIRealtimeService(); // Temporarily disabled
 
   bool _useRealtimeAPI = false; // Temporarily disabled due to compilation issues
-  bool _useOpenAITTS = false; // Disabled OpenAI TTS to use natural Indian local TTS (en-IN / hi-IN)
+  bool _useOpenAITTS = true; // Enabled OpenAI TTS for natural human ChatGPT-like voice
 
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -176,7 +176,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
 
     final started = await _sttService.startListening(
       localeId: localeId,
-      onResult: (text, isFinal) {
+      onResult: (text, isFinal, emotion) {
         if (!mounted) return;
         setState(() {
           _lastSpokenUserText = text;
@@ -191,21 +191,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         // Immediate submission when native STT detects sentence completion
         if (isFinal && text.trim().isNotEmpty) {
           _parallelAiTimer?.cancel();
-          _stopAndSend();
+          _stopAndSend(detectedEmotion: emotion);
           return;
         }
-
-        // Disabled parallel AI request - wait for user to finish speaking completely
-        // _parallelAiTimer?.cancel();
-        // final wordCount = text.trim().split(' ').length;
-        // if (wordCount >= 3 && text.trim().isNotEmpty) {
-        //   _parallelAiTimer = Timer(const Duration(milliseconds: 800), () {
-        //     if (_isListening && _lastSpokenUserText.trim().isNotEmpty && !_isSending) {
-        //       // Pre-emptively start AI request while user continues speaking
-        //       _stopAndSend();
-        //     }
-        //   });
-        // }
 
         // Auto-submit after speech pauses (wait for user to finish - increased to 5 seconds)
         _silenceTimer?.cancel();
@@ -213,7 +201,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
           _silenceTimer = Timer(const Duration(milliseconds: 5000), () {
             if (_isListening && _lastSpokenUserText.trim().isNotEmpty) {
               _parallelAiTimer?.cancel();
-              _stopAndSend();
+              _stopAndSend(detectedEmotion: emotion);
             }
           });
         }
@@ -229,7 +217,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
     }
   }
 
-  void _stopAndSend({String? overrideText}) async {
+  void _stopAndSend({String? overrideText, String detectedEmotion = 'neutral'}) async {
     if (_isSending) return;
     _isSending = true;
 
@@ -251,12 +239,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       switch (selectedAgent) {
         case EmotionalAgentType.breakupRecovery:
           textToSend = "Hello Maitri, I am going through a breakup and need emotional recovery support.";
+          detectedEmotion = 'sad';
           break;
         case EmotionalAgentType.relationshipAdvisor:
           textToSend = "Hello Maitri, can you give me advice on building healthy relationships?";
           break;
         case EmotionalAgentType.healing:
           textToSend = "Hello Maitri, I feel overwhelmed and need emotional healing.";
+          detectedEmotion = 'anxious';
           break;
         case EmotionalAgentType.therapist:
           textToSend = "Hello Maitri, I want to talk about my emotions today.";
@@ -274,7 +264,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
     }
 
     try {
-      await ref.read(chatControllerProvider.notifier).sendMessage(textToSend);
+      final avatar = ref.read(avatarControllerProvider).avatar;
+      await ref.read(chatControllerProvider.notifier).sendMessage(textToSend, isFemale: avatar.isFemale, userEmotion: detectedEmotion);
     } finally {
       _isSending = false;
     }
@@ -380,36 +371,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         return;
       }
 
-      // Speak when streaming completes (use OpenAI TTS for natural voice)
+      // Speak when streaming completes using ChatGPT OpenAI Neural TTS
       if (previous?.isStreaming == true && next.isStreaming == false) {
-        if (kDebugMode) debugPrint('TTS Listener: Triggering OpenAI TTS for: "${lastMsg.content}"');
+        if (kDebugMode) debugPrint('TTS Listener: Triggering TTS for: "${lastMsg.content}" in language: ${next.currentLanguage}');
         
-        if (_useOpenAITTS) {
-          // Use OpenAI TTS for ChatGPT-like natural voice
+        // Use Flutter TTS for Hindi/Hinglish (OpenAI TTS doesn't support Hindi well)
+        if (next.currentLanguage == 'Hindi' || next.currentLanguage == 'Hinglish') {
+          if (kDebugMode) debugPrint('Using Flutter TTS for Hindi/Hinglish');
+          _ttsService.speak(
+            lastMsg.content,
+            pitch: avatar.isFemale ? 1.15 : 0.9,
+            rate: avatar.voiceSpeed, // Using user's selected speed from avatar settings
+            language: next.currentLanguage,
+          );
+        } else {
+          // Use OpenAI TTS for English
           try {
             await _openaiTtsService.speak(
               lastMsg.content,
-              voice: 'alloy', // alloy, echo, fable, onyx, nova, shimmer
-              speed: 1.0,
+              isFemale: avatar.isFemale,
+              speed: avatar.voiceSpeed, // Using user's selected speed
             );
           } catch (e) {
             if (kDebugMode) debugPrint('OpenAI TTS failed, falling back to flutter_tts: $e');
-            // Fallback to flutter_tts if OpenAI TTS fails
-            _ttsService.speakIncremental(
+            _ttsService.speak(
               lastMsg.content,
-              pitch: avatar.voicePitch,
-              rate: 1.0,
-              language: 'English',
+              pitch: avatar.isFemale ? 1.15 : 0.9,
+              rate: avatar.voiceSpeed, // Using user's selected speed
+              language: next.currentLanguage,
             );
           }
-        } else {
-          // Fallback to flutter_tts
-          _ttsService.speakIncremental(
-            lastMsg.content,
-            pitch: avatar.voicePitch,
-            rate: 1.0,
-            language: 'English',
-          );
         }
       }
     });
@@ -516,12 +507,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                 children: [
                   const Icon(Icons.stars_rounded, size: 14, color: AppColors.primaryLight),
                   const SizedBox(width: 4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      'Topics: ${topicsState.selectedTopics.join(", ")}',
-                      style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        'Topics: ${topicsState.selectedTopics.join(", ")}',
+                        style: const TextStyle(color: AppColors.primaryLight, fontSize: 11, fontWeight: FontWeight.bold),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -561,6 +554,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           color: isSelected ? Colors.white : AppColors.primaryLight,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       selected: isSelected,
                       selectedColor: AppColors.primaryLight,
@@ -774,7 +769,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                   ),
                   const SizedBox(width: 8),
                   GestureDetector(
-                    onTap: () {
+                    onTap: () async {
+                      // Barge-In / Interruption: Instantly stop AI voice and streaming when user taps mic
+                      if (_openaiTtsService.isSpeaking || _ttsService.isSpeaking || chatState.isStreaming) {
+                        await _openaiTtsService.stop();
+                        await _ttsService.stop();
+                        ref.read(chatControllerProvider.notifier).cancelStreaming();
+                      }
+
                       if (_isListening) {
                         _stopAndSend();
                       } else {

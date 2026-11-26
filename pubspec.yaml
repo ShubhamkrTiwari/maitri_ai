@@ -30,6 +30,7 @@ dependencies:
   lottie: ^3.3.1
   image_picker: ^1.1.2
   model_viewer_plus: ^1.7.0
+  video_compress: ^3.0.0
 
   # Local Storage & Security
   hive: ^2.2.3

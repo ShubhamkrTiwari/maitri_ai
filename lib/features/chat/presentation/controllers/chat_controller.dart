@@ -111,6 +111,10 @@ class ChatController extends StateNotifier<ChatState> {
     state = state.copyWith(selectedAgent: agent);
   }
 
+  void cancelStreaming() {
+    state = state.copyWith(isStreaming: false);
+  }
+
   bool _checkCrisisKeywords(String text) {
     final lower = text.toLowerCase();
     final crisisWords = [
@@ -125,9 +129,13 @@ class ChatController extends StateNotifier<ChatState> {
     return crisisWords.any((w) => lower.contains(w));
   }
 
-  Future<void> sendMessage(String text) async {
+  Future<void> sendMessage(String text, {bool isFemale = true, String userEmotion = 'neutral'}) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) return;
+
+    // Auto-detect language and update state
+    final detectedLang = _repository.detectLanguage(cleanText);
+    state = state.copyWith(currentLanguage: detectedLang);
 
     // Auto create session if null
     if (state.currentSession == null) {
@@ -196,6 +204,8 @@ class ChatController extends StateNotifier<ChatState> {
         language: state.currentLanguage,
         agentType: state.selectedAgent,
         conversationHistory: state.messages,
+        isFemale: isFemale,
+        userEmotion: userEmotion,
       );
 
       await for (final token in stream) {

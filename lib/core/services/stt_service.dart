@@ -53,7 +53,7 @@ class SttService {
   }
 
   Future<bool> startListening({
-    required Function(String text, bool isFinal) onResult,
+    required Function(String text, bool isFinal, String detectedEmotion) onResult,
     String localeId = 'en_US',
   }) async {
     try {
@@ -88,7 +88,8 @@ class SttService {
       await _speech.listen(
         onResult: (result) {
           if (kDebugMode) debugPrint('STT Result: "${result.recognizedWords}" (final: ${result.finalResult})');
-          onResult(result.recognizedWords, result.finalResult);
+          final emotion = _detectEmotion(result.recognizedWords);
+          onResult(result.recognizedWords, result.finalResult, emotion);
         },
         localeId: localeId,
         pauseFor: const Duration(milliseconds: 3000), // Increased to 3 seconds for better speech detection
@@ -127,5 +128,36 @@ class SttService {
     } catch (e) {
       if (kDebugMode) debugPrint('STT cancel error: $e');
     }
+  }
+
+  String _detectEmotion(String text) {
+    final lowerText = text.toLowerCase();
+    
+    // Emotion keyword mapping
+    final Map<String, List<String>> emotionKeywords = {
+      'sad': ['sad', 'depressed', 'crying', 'unhappy', 'lonely', 'heartbreak', 'grief', 'broken', 'dukh', 'udaas', 'rota', 'akela', 'rona'],
+      'happy': ['happy', 'joy', 'excited', 'great', 'awesome', 'good', 'wonderful', 'khush', 'badiya', 'achha', 'maza', 'excited'],
+      'anxious': ['anxious', 'worried', 'nervous', 'scared', 'fear', 'panic', 'stress', 'dar', 'ghabra', 'tension', 'stress', 'chinta'],
+      'angry': ['angry', 'mad', 'furious', 'hate', 'annoyed', 'frustrated', 'gussa', 'irritate', 'naraz', 'nafrat'],
+      'exhausted': ['tired', 'exhausted', 'drained', 'fatigue', 'give up', 'thak', 'haar', 'thaka'],
+    };
+
+    String detectedEmotion = 'neutral';
+    int maxMatches = 0;
+
+    emotionKeywords.forEach((emotion, keywords) {
+      int matches = 0;
+      for (final keyword in keywords) {
+        if (lowerText.contains(keyword)) {
+          matches++;
+        }
+      }
+      if (matches > maxMatches) {
+        maxMatches = matches;
+        detectedEmotion = emotion;
+      }
+    });
+
+    return detectedEmotion;
   }
 }
